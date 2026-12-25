@@ -1,0 +1,6 @@
+# Only what the Dockerfile copies
+*
+!k9s-lite.sh
+!lib
+!hack/build-dist.sh
+!docker/entrypoint.sh

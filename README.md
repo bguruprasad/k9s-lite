@@ -61,6 +61,48 @@ No cluster handy? `K9L_DEMO=1 k9l` runs on built-in demo data.
 - `kubectl` (or `oc`) on PATH, configured with a kubeconfig
 - On Windows/Git Bash: `winpty` for `exec`/`edit` (bundled with Git for Windows)
 
+## Container image
+
+If you can run Docker or Podman, the image bundles k9l with `kubectl`, `oc`,
+`argocd`, `helm` and `stern`. It runs the same single-file script; the script
+stays the main product and never needs the image.
+
+```sh
+docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l -n my-namespace
+```
+
+Your kubeconfig is mounted read-only and is never modified. Switching context
+with `c` works, but lasts only for that container. Pass settings with `-e`, for
+example `-e K9L_REFRESH=5`. Update with `docker pull ghcr.io/bguruprasad/k9l`,
+or pin a version tag such as `:X.Y.Z`.
+
+**OpenShift with SSO:** run `oc login` on your own machine, not in the
+container, then start the image with `oc`:
+
+```sh
+docker run -it --rm -v ~/.kube:/kube:ro -e K9L_KUBECTL=oc ghcr.io/bguruprasad/k9l
+```
+
+The token `oc login` saves in your kubeconfig is all the container needs. When
+it expires (24 hours by default, set by the cluster) you see `You must be logged
+in to the server (Unauthorized)`; run `oc login` again on your machine and k9l
+picks up the new token on its next refresh.
+
+Things that differ from running the script directly:
+
+- **Company certificate authority**: the container doesn't see certificates
+  trusted by your operating system. If you get `certificate signed by unknown
+  authority`, add `-v /path/to/company-ca.pem:/etc/ssl/certs/company-ca.pem:ro`.
+- **Certificate files outside `~/.kube`** that your kubeconfig refers to are not
+  mounted. Relative paths inside `~/.kube` work.
+- **Login helper programs** other than `oc` (`aws`, `kubelogin`, ...) are not in
+  the image.
+- **Clusters on `127.0.0.1`** (kind, minikube) are not reachable without extra
+  network setup such as `--network host`.
+- **Copying a route URL** (`u`) shows the URL but can't reach your clipboard.
+- **Git Bash on Windows** rewrites the paths: prefix the command with
+  `MSYS_NO_PATHCONV=1 winpty` and use `-v "$USERPROFILE/.kube:/kube:ro"`.
+
 ## Keys
 
 Press `?` inside the app for this list, always up to date.
@@ -245,9 +287,10 @@ The workflow:
 4. **Run the checks locally** before pushing:
 
    ```sh
-   shellcheck -S warning k9s-lite.sh lib/*.sh hack/*.sh   # if you have shellcheck
+   shellcheck -S warning k9s-lite.sh lib/*.sh hack/*.sh docker/*.sh   # if you have shellcheck
    bash hack/smoke.sh                                     # runs the TUI in a pty
    bash hack/build-dist.sh && bash hack/smoke.sh dist/k9s-lite.dist.sh
+   docker build -t k9l . && bash hack/smoke-image.sh k9l  # only if you touched the image
    ```
 5. **Open a pull request** against `main` from your fork, then stop there - the
    maintainer takes it from that point. Keep commits small and focused, and
@@ -291,7 +334,10 @@ Releases are automated. To cut one:
 
 The [release workflow](.github/workflows/release.yml) then verifies the tag
 matches `K9L_VERSION`, builds `dist/k9s-lite.dist.sh`, re-runs the smoke test,
-and publishes a GitHub Release with that single file attached. It also opens a
+and publishes a GitHub Release with that single file attached. A second job then
+builds the container image and pushes it to `ghcr.io/bguruprasad/k9l`, tagged
+with the version and `latest`. The first push creates a private package: make it
+public once, in the package's settings on GitHub. The workflow also opens a
 small PR bumping the two versioned install URLs in this README to the new tag -
 merge that PR (`gh pr merge --admin`) to finish. (The workflow opens a PR rather
 than committing to `main` directly because `main` is protection-ruled and GitHub
