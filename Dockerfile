@@ -71,12 +71,15 @@ RUN apt-get update \
 COPY --from=tools /out/ /usr/local/bin/
 COPY --from=script /src/dist/k9s-lite.dist.sh /usr/local/bin/k9l
 COPY docker/entrypoint.sh /usr/local/bin/k9l-entrypoint
+# The name to pull, shown in the entrypoint's messages
+ARG K9L_IMAGE=ghcr.io/bguruprasad/k9l
 # HOME is world-writable so `--user` works with any uid. The image is updated
 # by pulling, so the script's own update check is off.
 ENV HOME=/home/k9l \
     LANG=C.UTF-8 \
     KUBE_EDITOR=vi \
-    K9L_NO_UPDATE_CHECK=1
+    K9L_NO_UPDATE_CHECK=1 \
+    K9L_IMAGE=$K9L_IMAGE
 WORKDIR /home/k9l
 LABEL org.opencontainers.image.source=https://github.com/bguruprasad/k9s-lite \
       org.opencontainers.image.description="k9s-lite (k9l) with kubectl, oc, argocd, helm and stern" \

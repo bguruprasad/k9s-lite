@@ -3,13 +3,14 @@
 # needing to write to it, then hand over to the unmodified k9l script.
 set -u
 
+K9L_IMAGE=${K9L_IMAGE:-ghcr.io/bguruprasad/k9l}
 KUBE_SRC=${KUBECONFIG:-/kube/config}
 
 for arg in "$@"; do
   case "$arg" in
     --update)
       echo "This is the container image - update it by pulling a newer one:" >&2
-      echo "  docker pull ghcr.io/bguruprasad/k9l" >&2
+      echo "  docker pull $K9L_IMAGE" >&2
       exit 1 ;;
     -h|--help|-V|--version) exec k9l "$@" ;;   # no cluster needed
   esac
@@ -18,7 +19,7 @@ done
 if [[ -z ${K9L_DEMO:-} ]]; then
   if [[ -z ${KUBECONFIG:-} && ! -r $KUBE_SRC ]]; then
     echo "No readable kubeconfig at $KUBE_SRC. Mount your .kube directory:" >&2
-    echo "  docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l" >&2
+    echo "  docker run -it --rm -v ~/.kube:/kube:ro $K9L_IMAGE" >&2
     exit 1
   fi
   # Context switches (`c`) must work although the mount is read-only.
