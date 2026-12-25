@@ -17,7 +17,23 @@ containers) where the real k9s isn't available.
 
 ![k9s-lite browsing the demo namespace: colored pod table, k9s-style header with key map and logo](assets/k9l-screenshot.png)
 
+## Two ways to run it
+
+Both are maintained from this repository and run the same script:
+
+| | Single-file script | Container image |
+|---|---|---|
+| **Get it** | `k9s-lite.dist.sh` from the [releases page](../../releases) | `ghcr.io/bguruprasad/k9l` |
+| **You need** | bash and `kubectl` or `oc` | Docker or Podman |
+| **Best for** | locked-down machines, Git Bash, jump hosts | laptops where you can run containers |
+| **Bundled tools** | none, uses what's on your PATH | `kubectl`, `oc`, `argocd`, `helm`, `stern` |
+| **Update** | `k9l --update` | `docker pull` |
+| **Start here** | [Quick start](#quick-start) | [Container image](#container-image) |
+
 ## Quick start
+
+This section covers the single-file script. For the image, see
+[Container image](#container-image).
 
 Grab the single-file build from the [releases page](../../releases) and run it -
 that one script is the entire program. Pin a specific version (recommended,
@@ -64,8 +80,11 @@ No cluster handy? `K9L_DEMO=1 k9l` runs on built-in demo data.
 ## Container image
 
 If you can run Docker or Podman, the image bundles k9l with `kubectl`, `oc`,
-`argocd`, `helm` and `stern`. It runs the same single-file script; the script
-stays the main product and never needs the image.
+`argocd`, `helm` and `stern`. It runs the same single-file script, which stays a
+separate download and never needs the image.
+
+> **Preview:** the image has not been part of a release yet. Until it is, use
+> the `:preview` tag, `ghcr.io/bguruprasad/k9l:preview`, in the commands below.
 
 ```sh
 docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l -n my-namespace
