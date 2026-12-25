@@ -15,11 +15,11 @@ jobs:
       - name: build single-file dist
         run: bash hack/build-dist.sh
       - name: shellcheck (source + dist artifact)
-        run: shellcheck -S warning k9s-lite.sh lib/*.sh hack/*.sh dist/k9s-lite.dist.sh
+        run: shellcheck -S warning k9s-lite.sh lib/*.sh hack/*.sh docker/*.sh dist/k9s-lite.dist.sh
       - name: bash syntax check
         run: |
           bash -n k9s-lite.sh
-          for f in lib/*.sh hack/*.sh dist/*.sh; do bash -n "$f"; done
+          for f in lib/*.sh hack/*.sh docker/*.sh dist/*.sh; do bash -n "$f"; done
 
   smoke:
     name: smoke (${{ matrix.os }})
@@ -40,3 +40,18 @@ jobs:
         run: bash hack/build-dist.sh
       - name: pty smoke test (dist build)
         run: bash hack/smoke.sh dist/k9s-lite.dist.sh
+
+  image:
+    # builds and tests the container image; nothing is pushed from CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: build image
+        run: docker build -t k9l:ci .
+      - name: smoke test (image)
+        run: bash hack/smoke-image.sh k9l:ci
+      # downloads only (no emulation), so a missing arm64 binary or checksum
+      # shows up here and not halfway through a release
+      - name: check arm64 downloads
+        run: docker build --platform linux/arm64 --target tools .
