@@ -19,10 +19,11 @@ containers) where the real k9s isn't available.
 
 ## Two ways to run it
 
-Both are maintained from this repository and run the same script:
+Both are maintained from this repository:
 
 | | Single-file script | Container image |
 |---|---|---|
+| **What runs** | k9l, the Bash UI | the real [k9s](https://k9scli.io/), with k9l included |
 | **Get it** | `k9s-lite.dist.sh` from the [releases page](../../releases) | `ghcr.io/bguruprasad/k9l` |
 | **You need** | bash and `kubectl` or `oc` | Docker or Podman |
 | **Best for** | locked-down machines, Git Bash, jump hosts | laptops where you can run containers |
@@ -79,9 +80,10 @@ No cluster handy? `K9L_DEMO=1 k9l` runs on built-in demo data.
 
 ## Container image
 
-If you can run Docker or Podman, the image bundles k9l with `kubectl`, `oc`,
-`argocd`, `helm` and `stern`. It runs the same single-file script, which stays a
-separate download and never needs the image.
+If you can run Docker or Podman, the image gives you the real
+[k9s](https://k9scli.io/) without installing it, plus `kubectl`, `oc`, `argocd`,
+`helm` and `stern`. k9s keeps its connection to the cluster open, so it is faster
+than the script on large or distant clusters.
 
 > **Preview:** the image has not been part of a release yet. Until it is, use
 > the `:preview` tag, `ghcr.io/bguruprasad/k9l:preview`, in the commands below.
@@ -90,24 +92,24 @@ separate download and never needs the image.
 docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l -n my-namespace
 ```
 
+Arguments go to k9s. To run the k9l script instead, put `k9l` first:
+
+```sh
+docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l k9l -n my-namespace
+```
+
 Your kubeconfig is mounted read-only and is never modified. Switching context
-with `c` works, but lasts only for that container. Pass settings with `-e`, for
-example `-e K9L_REFRESH=5`. Update with `docker pull ghcr.io/bguruprasad/k9l`,
+works, but lasts only for that container. The `K9L_*` settings affect only the
+script; pass them with `-e`. Update with `docker pull ghcr.io/bguruprasad/k9l`,
 or pin a version tag such as `:X.Y.Z`.
 
 **OpenShift with SSO:** run `oc login` on your own machine, not in the
-container, then start the image with `oc`:
+container. The token it saves in your kubeconfig is all the container needs. It
+expires after 24 hours by default (set by the cluster). Then run `oc login` again
+on your machine and restart the container. The k9l script picks up the new token
+without a restart; add `-e K9L_KUBECTL=oc` to have it use `oc`.
 
-```sh
-docker run -it --rm -v ~/.kube:/kube:ro -e K9L_KUBECTL=oc ghcr.io/bguruprasad/k9l
-```
-
-The token `oc login` saves in your kubeconfig is all the container needs. When
-it expires (24 hours by default, set by the cluster) you see `You must be logged
-in to the server (Unauthorized)`; run `oc login` again on your machine and k9l
-picks up the new token on its next refresh.
-
-Things that differ from running the script directly:
+Things that differ from running on your machine directly:
 
 - **Company certificate authority**: the container doesn't see certificates
   trusted by your operating system. If you get `certificate signed by unknown
@@ -118,7 +120,9 @@ Things that differ from running the script directly:
   the image.
 - **Clusters on `127.0.0.1`** (kind, minikube) are not reachable without extra
   network setup such as `--network host`.
-- **Copying a route URL** (`u`) shows the URL but can't reach your clipboard.
+- **Copying** from k9s or k9l may not reach your clipboard.
+- **k9s settings** are not kept between runs. To keep them, add
+  `-v ~/.k9s:/home/k9l/.config/k9s`.
 - **Git Bash on Windows** rewrites the paths: prefix the command with
   `MSYS_NO_PATHCONV=1 winpty` and use `-v "$USERPROFILE/.kube:/kube:ro"`.
 

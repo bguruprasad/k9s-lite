@@ -11,7 +11,7 @@ fail=0
 ok()  { echo "ok:   $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 
-for c in "kubectl version --client" "oc version --client" \
+for c in "k9s version" "kubectl version --client" "oc version --client" \
          "argocd version --client" "helm version" "stern --version"; do
   # shellcheck disable=SC2086  # split into command and arguments on purpose
   if out=$(docker run --rm --entrypoint "" "$IMAGE" $c 2>&1); then
@@ -22,10 +22,10 @@ for c in "kubectl version --client" "oc version --client" \
 done
 
 want="k9s-lite v$(sed -n 's/^K9L_VERSION="\(.*\)"/\1/p' k9s-lite.sh)"
-out=$(docker run --rm "$IMAGE" --version 2>&1)
-if [[ $out == "$want" ]]; then ok "--version"; else bad "--version (got: $out)"; fi
+out=$(docker run --rm "$IMAGE" k9l --version 2>&1)
+if [[ $out == "$want" ]]; then ok "k9l --version"; else bad "k9l --version (got: $out)"; fi
 
-if out=$(docker run --rm "$IMAGE" --update 2>&1); then
+if out=$(docker run --rm "$IMAGE" k9l --update 2>&1); then
   bad "--update should refuse inside the image"
 elif [[ $out == *"docker pull"* ]]; then
   ok "--update points at docker pull"
@@ -42,7 +42,7 @@ else
 fi
 
 # Read-only mount: switching context must work and leave the file untouched.
-# k9l is swapped for a probe so the real entrypoint sets up the environment.
+# k9s is swapped for a probe so the real entrypoint sets up the environment.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 chmod 755 "$tmp"
@@ -66,7 +66,7 @@ chmod 644 "$tmp/config"
 chmod 755 "$tmp/probe"
 before=$(cat "$tmp/config")
 out=$(docker run --rm --user 12345 -v "$tmp:/kube:ro" \
-        -v "$tmp/probe:/usr/local/bin/k9l:ro" "$IMAGE" 2>&1)
+        -v "$tmp/probe:/usr/local/bin/k9s:ro" "$IMAGE" 2>&1)
 if [[ $out == "one>two" && $(cat "$tmp/config") == "$before" ]]; then
   ok "context switch works on a read-only kubeconfig, as any uid"
 else

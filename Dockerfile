@@ -1,7 +1,9 @@
-# Extended k9l image: the same single-file script plus the CLIs it can drive.
+# Extended image: the real k9s, the unmodified k9l script, and the CLIs that
+# both can drive.
 #
 #   docker build -t k9l .
-#   docker run -it --rm -v ~/.kube:/kube:ro k9l
+#   docker run -it --rm -v ~/.kube:/kube:ro k9l        # k9s
+#   docker run -it --rm -v ~/.kube:/kube:ro k9l k9l    # the script
 #
 # The script itself is not forked or patched for the image; anything specific
 # to running in a container lives in docker/entrypoint.sh.
@@ -9,6 +11,7 @@
 # --- tools: runs on the build machine's CPU, downloads for the target CPU ---
 FROM --platform=$BUILDPLATFORM debian:trixie-slim AS tools
 ARG TARGETARCH
+ARG K9S_VERSION=v0.60.0
 ARG KUBECTL_VERSION=v1.38.0
 ARG OC_VERSION=4.22.7
 ARG ARGOCD_VERSION=v3.6.7
@@ -22,6 +25,13 @@ WORKDIR /dl
 RUN mkdir /out
 
 # Every download is checked against the checksum its publisher ships with it.
+RUN base=https://github.com/derailed/k9s/releases/download/$K9S_VERSION; \
+    f=k9s_Linux_$TARGETARCH.tar.gz; \
+    curl -fsSLO "$base/$f"; \
+    curl -fsSL "$base/checksums.sha256" | grep " $f\$" | sha256sum -c -; \
+    tar -xzf "$f" k9s; \
+    install -m 755 k9s /out/k9s
+
 RUN base=https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$TARGETARCH; \
     curl -fsSLO "$base/kubectl"; \
     echo "$(curl -fsSL "$base/kubectl.sha256")  kubectl" | sha256sum -c -; \
@@ -62,7 +72,7 @@ RUN bash hack/build-dist.sh
 
 # --- final image ---
 FROM debian:trixie-slim
-# less: pager views; vim-tiny: `e` (kubectl edit); libgssapi: needed by oc
+# less: pager views; vim-tiny: `e` (edit); libgssapi: needed by oc
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates less libgssapi-krb5-2 vim-tiny \
@@ -77,11 +87,12 @@ ARG K9L_IMAGE=ghcr.io/bguruprasad/k9l
 # by pulling, so the script's own update check is off.
 ENV HOME=/home/k9l \
     LANG=C.UTF-8 \
+    EDITOR=vi \
     KUBE_EDITOR=vi \
     K9L_NO_UPDATE_CHECK=1 \
     K9L_IMAGE=$K9L_IMAGE
 WORKDIR /home/k9l
 LABEL org.opencontainers.image.source=https://github.com/bguruprasad/k9s-lite \
-      org.opencontainers.image.description="k9s-lite (k9l) with kubectl, oc, argocd, helm and stern" \
+      org.opencontainers.image.description="k9s and k9s-lite (k9l) with kubectl, oc, argocd, helm and stern" \
       org.opencontainers.image.licenses=MIT
 ENTRYPOINT ["k9l-entrypoint"]
