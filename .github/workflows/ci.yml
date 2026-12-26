@@ -24,6 +24,10 @@ jobs:
 
   smoke:
     name: smoke (${{ matrix.os }})
+    # Pull requests already run this for the same commit. Running it for the
+    # feature branch push too would double the demand for macOS runners, which
+    # GitHub is short of (jobs get cancelled after waiting 15 minutes).
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     strategy:
       matrix:
         # macos exercises bash 3.2 (system /bin/bash), ubuntu exercises bash 5
@@ -52,6 +56,28 @@ jobs:
         run: docker build -t k9l:ci .
       - name: smoke test (image)
         run: bash hack/smoke-image.sh k9l:ci
+      # reports only: most findings sit inside the bundled tools and can only
+      # be fixed by their maintainers
+      - name: trivy scan
+        run: bash hack/scan-image.sh k9l:ci trivy-report
+      - name: trivy summary
+        run: |
+          {
+            echo '## Trivy: HIGH and CRITICAL findings'
+            echo '```'
+            head -c 900000 trivy-report/image.txt
+            echo '```'
+            echo '## Dockerfile and secrets'
+            echo '```'
+            cat trivy-report/repo.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: |
+            trivy-report/*.json
+            trivy-report/*.txt
       # downloads only (no emulation), so a missing arm64 binary or checksum
       # shows up here and not halfway through a release
       - name: check arm64 downloads
