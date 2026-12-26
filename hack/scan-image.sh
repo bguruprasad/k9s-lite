@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Scan the container image and this repo with Trivy. Reports only: findings
-# never fail the run, a scan that can't complete does.
+# Scan the container image and this repo with Trivy. Fails when the image
+# has a CRITICAL vulnerability; everything else is only reported.
 #
 # Usage: hack/scan-image.sh <image> [output-dir]
 #   Writes image.json (all severities), image.txt (HIGH and CRITICAL) and
@@ -34,3 +34,9 @@ trivy fs --scanners misconfig,secret --skip-dirs dist \
 rm -f "$OUT/image.tar"
 
 cat "$OUT/image.txt" "$OUT/repo.txt"
+
+trivy convert --format table --severity CRITICAL --exit-code 1 \
+  /out/image.json >/dev/null || {
+  echo "FAIL: the image has CRITICAL findings, see above" >&2
+  exit 1
+}

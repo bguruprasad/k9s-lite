@@ -27,7 +27,7 @@ Both are maintained from this repository:
 | **Get it** | `k9s-lite.dist.sh` from the [releases page](../../releases) | `ghcr.io/bguruprasad/k9l` |
 | **You need** | bash and `kubectl` or `oc` | Docker or Podman |
 | **Best for** | locked-down machines, Git Bash, jump hosts | laptops where you can run containers |
-| **Bundled tools** | none, uses what's on your PATH | `kubectl`, `oc`, `argocd`, `helm`, `stern` |
+| **Bundled tools** | none, uses what's on your PATH | `kubectl` |
 | **Update** | `k9l --update` | `docker pull` |
 | **Start here** | [Quick start](#quick-start) | [Container image](#container-image) |
 
@@ -81,8 +81,7 @@ No cluster handy? `K9L_DEMO=1 k9l` runs on built-in demo data.
 ## Container image
 
 If you can run Docker or Podman, the image gives you the real
-[k9s](https://k9scli.io/) without installing it, plus `kubectl`, `oc`, `argocd`,
-`helm` and `stern`. k9s keeps its connection to the cluster open, so it is faster
+[k9s](https://k9scli.io/) without installing it, plus `kubectl` and k9l. k9s keeps its connection to the cluster open, so it is faster
 than the script on large or distant clusters.
 
 > **Preview:** the image has not been part of a release yet. Until it is, use
@@ -107,7 +106,13 @@ or pin a version tag such as `:X.Y.Z`.
 container. The token it saves in your kubeconfig is all the container needs. It
 expires after 24 hours by default (set by the cluster). Then run `oc login` again
 on your machine and restart the container. The k9l script picks up the new token
-without a restart; add `-e K9L_KUBECTL=oc` to have it use `oc`.
+without a restart. `oc` itself is not in the image, so don't set
+`K9L_KUBECTL=oc` there; routes and other OpenShift resources work with `kubectl`.
+
+**Security:** the image is built on [Wolfi](https://wolfi.dev) and holds only what
+k9s and k9l need. CI scans every build with Trivy and fails on any critical
+vulnerability. k9s is compiled from its released source with a current Go
+version, because the official binary carries known Go vulnerabilities.
 
 Things that differ from running on your machine directly:
 
@@ -116,8 +121,8 @@ Things that differ from running on your machine directly:
   authority`, add `-v /path/to/company-ca.pem:/etc/ssl/certs/company-ca.pem:ro`.
 - **Certificate files outside `~/.kube`** that your kubeconfig refers to are not
   mounted. Relative paths inside `~/.kube` work.
-- **Login helper programs** other than `oc` (`aws`, `kubelogin`, ...) are not in
-  the image.
+- **Login helper programs** (`oc`, `aws`, `kubelogin`, ...) are not in the image.
+  A kubeconfig that runs one to log in won't work; one that holds a token will.
 - **Clusters on `127.0.0.1`** (kind, minikube) are not reachable without extra
   network setup such as `--network host`.
 - **Copying** from k9s or k9l may not reach your clipboard.

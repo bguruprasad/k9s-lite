@@ -49,18 +49,18 @@ jobs:
   image:
     # builds and tests the container image; pushing is a separate job below
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: build image
         run: docker build -t k9l:ci .
       - name: smoke test (image)
         run: bash hack/smoke-image.sh k9l:ci
-      # reports only: most findings sit inside the bundled tools and can only
-      # be fixed by their maintainers
+      # fails on CRITICAL findings, reports the rest
       - name: trivy scan
         run: bash hack/scan-image.sh k9l:ci trivy-report
       - name: trivy summary
+        if: always()
         run: |
           {
             echo '## Trivy: HIGH and CRITICAL findings'
@@ -73,14 +73,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: trivy-report
           path: |
             trivy-report/*.json
             trivy-report/*.txt
-      # downloads only (no emulation), so a missing arm64 binary or checksum
-      # shows up here and not halfway through a release
-      - name: check arm64 downloads
+      # cross-compiled (no emulation), so an arm64 problem shows up here and not
+      # halfway through a release
+      - name: check arm64 tools
         run: docker build --platform linux/arm64 --target tools .
 
   # Push a preview image from the feature branch so it can be tried before it
