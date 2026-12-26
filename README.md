@@ -24,7 +24,7 @@ Both are maintained from this repository:
 | | Single-file script | Container image |
 |---|---|---|
 | **What runs** | k9l, the Bash UI | the real [k9s](https://k9scli.io/), with k9l included |
-| **Get it** | `k9s-lite.dist.sh` from the [releases page](../../releases) | `ghcr.io/bguruprasad/k9l` |
+| **Get it** | `k9s-lite.dist.sh` from the [releases page](../../releases) | [`bguruprasad/k9l`](https://hub.docker.com/r/bguruprasad/k9l) on Docker Hub |
 | **You need** | bash and `kubectl` or `oc` | Docker or Podman |
 | **Best for** | locked-down machines, Git Bash, jump hosts | laptops where you can run containers |
 | **Bundled tools** | none, uses what's on your PATH | `kubectl` |
@@ -85,21 +85,21 @@ If you can run Docker or Podman, the image gives you the real
 than the script on large or distant clusters.
 
 > **Preview:** the image has not been part of a release yet. Until it is, use
-> the `:preview` tag, `ghcr.io/bguruprasad/k9l:preview`, in the commands below.
+> the `:preview` tag, `bguruprasad/k9l:preview`, in the commands below.
 
 ```sh
-docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l -n my-namespace
+docker run -it --rm -v ~/.kube:/kube:ro bguruprasad/k9l -n my-namespace
 ```
 
 Arguments go to k9s. To run the k9l script instead, put `k9l` first:
 
 ```sh
-docker run -it --rm -v ~/.kube:/kube:ro ghcr.io/bguruprasad/k9l k9l -n my-namespace
+docker run -it --rm -v ~/.kube:/kube:ro bguruprasad/k9l k9l -n my-namespace
 ```
 
 Your kubeconfig is mounted read-only and is never modified. Switching context
 works, but lasts only for that container. The `K9L_*` settings affect only the
-script; pass them with `-e`. Update with `docker pull ghcr.io/bguruprasad/k9l`,
+script; pass them with `-e`. Update with `docker pull bguruprasad/k9l`,
 or pin a version tag such as `:X.Y.Z`.
 
 **OpenShift with SSO:** run `oc login` on your own machine, not in the
@@ -363,7 +363,8 @@ Releases are automated. To cut one:
 The [release workflow](.github/workflows/release.yml) then verifies the tag
 matches `K9L_VERSION`, builds `dist/k9s-lite.dist.sh`, re-runs the smoke test,
 and publishes a GitHub Release with that single file attached. A second job then
-builds the container image and pushes it to `ghcr.io/bguruprasad/k9l`, tagged
+builds the container image and pushes it to `bguruprasad/k9l` on Docker Hub, using
+the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository settings, tagged
 with the version and `latest`. The workflow also opens a
 small PR bumping the two versioned install URLs in this README to the new tag -
 merge that PR (`gh pr merge --admin`) to finish. (The workflow opens a PR rather

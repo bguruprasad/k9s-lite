@@ -4,7 +4,7 @@
 # argument is `k9l`. All other arguments are passed on unchanged.
 set -u
 
-K9L_IMAGE=${K9L_IMAGE:-ghcr.io/bguruprasad/k9l}
+K9L_IMAGE=${K9L_IMAGE:-bguruprasad/k9l}
 KUBE_SRC=${KUBECONFIG:-/kube/config}
 
 TOOL=k9s

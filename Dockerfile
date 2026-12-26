@@ -52,7 +52,7 @@ COPY --from=tools /out/ /usr/local/bin/
 COPY --from=script /src/dist/k9s-lite.dist.sh /usr/local/bin/k9l
 COPY docker/entrypoint.sh /usr/local/bin/k9l-entrypoint
 # The name to pull, shown in the entrypoint's messages
-ARG K9L_IMAGE=ghcr.io/bguruprasad/k9l
+ARG K9L_IMAGE=bguruprasad/k9l
 # HOME is world-writable so `--user` works with any uid. The image is updated
 # by pulling, so the script's own update check is off.
 ENV HOME=/home/k9l \
