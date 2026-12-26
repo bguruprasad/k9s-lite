@@ -17,7 +17,24 @@ containers) where the real k9s isn't available.
 
 ![k9s-lite browsing the demo namespace: colored pod table, k9s-style header with key map and logo](assets/k9l-screenshot.png)
 
+## Two ways to run it
+
+Both are maintained from this repository:
+
+| | Single-file script | Container image |
+|---|---|---|
+| **What runs** | k9l, the Bash UI | the real [k9s](https://k9scli.io/), with k9l included |
+| **Get it** | `k9s-lite.dist.sh` from the [releases page](../../releases) | [`bguruprasad/k9l`](https://hub.docker.com/r/bguruprasad/k9l) on Docker Hub |
+| **You need** | bash and `kubectl` or `oc` | Docker or Podman |
+| **Best for** | locked-down machines, Git Bash, jump hosts | laptops where you can run containers |
+| **Bundled tools** | none, uses what's on your PATH | `kubectl` |
+| **Update** | `k9l --update` | `docker pull` |
+| **Start here** | [Quick start](#quick-start) | [Container image](#container-image) |
+
 ## Quick start
+
+This section covers the single-file script. For the image, see
+[Container image](#container-image).
 
 Grab the single-file build from the [releases page](../../releases) and run it -
 that one script is the entire program. Pin a specific version (recommended,
@@ -60,6 +77,59 @@ No cluster handy? `K9L_DEMO=1 k9l` runs on built-in demo data.
 - bash 3.2+ (macOS system bash works; Git Bash on Windows ships 5.x)
 - `kubectl` (or `oc`) on PATH, configured with a kubeconfig
 - On Windows/Git Bash: `winpty` for `exec`/`edit` (bundled with Git for Windows)
+
+## Container image
+
+If you can run Docker or Podman, the image gives you the real
+[k9s](https://k9scli.io/) without installing it, plus `kubectl` and k9l. k9s keeps its connection to the cluster open, so it is faster
+than the script on large or distant clusters.
+
+> **Preview:** the image has not been part of a release yet. Until it is, use
+> the `:preview` tag, `bguruprasad/k9l:preview`, in the commands below.
+
+```sh
+docker run -it --rm -v ~/.kube:/kube:ro bguruprasad/k9l -n my-namespace
+```
+
+Arguments go to k9s. To run the k9l script instead, put `k9l` first:
+
+```sh
+docker run -it --rm -v ~/.kube:/kube:ro bguruprasad/k9l k9l -n my-namespace
+```
+
+Your kubeconfig is mounted read-only and is never modified. Switching context
+works, but lasts only for that container. The `K9L_*` settings affect only the
+script; pass them with `-e`. Update with `docker pull bguruprasad/k9l`,
+or pin a version tag such as `:X.Y.Z`.
+
+**OpenShift with SSO:** run `oc login` on your own machine, not in the
+container. The token it saves in your kubeconfig is all the container needs. It
+expires after 24 hours by default (set by the cluster). Then run `oc login` again
+on your machine and restart the container. The k9l script picks up the new token
+without a restart. `oc` itself is not in the image, so don't set
+`K9L_KUBECTL=oc` there; routes and other OpenShift resources work with `kubectl`.
+
+**Security:** the image is built on [Wolfi](https://wolfi.dev) and holds only what
+k9s and k9l need. CI scans every build with Trivy and fails on any critical
+vulnerability. k9s is compiled from its released source with a current Go
+version, because the official binary carries known Go vulnerabilities.
+
+Things that differ from running on your machine directly:
+
+- **Company certificate authority**: the container doesn't see certificates
+  trusted by your operating system. If you get `certificate signed by unknown
+  authority`, add `-v /path/to/company-ca.pem:/etc/ssl/certs/company-ca.pem:ro`.
+- **Certificate files outside `~/.kube`** that your kubeconfig refers to are not
+  mounted. Relative paths inside `~/.kube` work.
+- **Login helper programs** (`oc`, `aws`, `kubelogin`, ...) are not in the image.
+  A kubeconfig that runs one to log in won't work; one that holds a token will.
+- **Clusters on `127.0.0.1`** (kind, minikube) are not reachable without extra
+  network setup such as `--network host`.
+- **Copying** from k9s or k9l may not reach your clipboard.
+- **k9s settings** are not kept between runs. To keep them, add
+  `-v ~/.k9s:/home/k9l/.config/k9s`.
+- **Git Bash on Windows** rewrites the paths: prefix the command with
+  `MSYS_NO_PATHCONV=1 winpty` and use `-v "$USERPROFILE/.kube:/kube:ro"`.
 
 ## Keys
 
@@ -245,9 +315,10 @@ The workflow:
 4. **Run the checks locally** before pushing:
 
    ```sh
-   shellcheck -S warning k9s-lite.sh lib/*.sh hack/*.sh   # if you have shellcheck
+   shellcheck -S warning k9s-lite.sh lib/*.sh hack/*.sh docker/*.sh   # if you have shellcheck
    bash hack/smoke.sh                                     # runs the TUI in a pty
    bash hack/build-dist.sh && bash hack/smoke.sh dist/k9s-lite.dist.sh
+   docker build -t k9l . && bash hack/smoke-image.sh k9l  # only if you touched the image
    ```
 5. **Open a pull request** against `main` from your fork, then stop there - the
    maintainer takes it from that point. Keep commits small and focused, and
@@ -291,7 +362,10 @@ Releases are automated. To cut one:
 
 The [release workflow](.github/workflows/release.yml) then verifies the tag
 matches `K9L_VERSION`, builds `dist/k9s-lite.dist.sh`, re-runs the smoke test,
-and publishes a GitHub Release with that single file attached. It also opens a
+and publishes a GitHub Release with that single file attached. A second job then
+builds the container image and pushes it to `bguruprasad/k9l` on Docker Hub, using
+the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository settings, tagged
+with the version and `latest`. The workflow also opens a
 small PR bumping the two versioned install URLs in this README to the new tag -
 merge that PR (`gh pr merge --admin`) to finish. (The workflow opens a PR rather
 than committing to `main` directly because `main` is protection-ruled and GitHub
